@@ -1,0 +1,6 @@
+{
+  "name": "DayForge",
+  "description": "Hammer out habits, Forge your future",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
