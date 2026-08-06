@@ -15,15 +15,31 @@
 
 ## 🌟 Core Features
 
+### Tracking & insights
 - 📊 **Daily Momentum Ring**: Dynamic SVG circular gauge animating overall completion rate for the active day.
-- 📈 **Dual Compliance Tracking**: Real-time dual metrics showing **Today's Compliance** vs. **Till-Date Historical Compliance**.
+- 📈 **Dual Compliance Tracking**: Real-time metrics showing **Today's Compliance** vs. **Till-Date Historical Compliance** — the till-date figure spans both one-off tasks *and* every past day of every repetitive habit.
+- 🔥 **Habit Streaks**: Consecutive-day completion streaks for repetitive habits, shown inline on each task card.
 - 📂 **Section Heading Compliance**: Grouped progress breakdown tracking completion percentages per section (e.g., *Work*, *Fitness*, *Learning*).
-- ⏳ **Historical Backlog Resolution Engine**: Automatically identifies uncompleted tasks up to 14 days in the past, allowing one-click resolution, rescheduling to today, or deferral (*On-Hold*).
+- ⏳ **Historical Backlog Resolution Engine**: Automatically identifies uncompleted tasks in a configurable look-back window (default 14 days), allowing one-click resolution, rescheduling to today, or deferral (*On-Hold*).
+- ⚠️ **Per-Task Overdue Detection**: A task is flagged *Missed Window* once its own scheduled time passes; timeless tasks fall back to an end-of-day rule.
+
+### Managing tasks
+- ✏️ **Full Task Editing**: Edit a task's title, type, date, time, section, and notes in place.
+- 📝 **Per-Task Notes**: Attach free-form notes to any task.
+- ↩️ **Undo Delete**: Deletions surface a 6-second Undo toast instead of being permanent.
 - 🏷️ **Dynamic Multi-View Task Grouping**: Group schedule dynamically by **Section Heading**, **Status**, **Time Block** (*Morning*, *Afternoon*, *Evening*, *Flexible*), or **No Grouping**.
-- 📅 **Mini Calendar Date Navigator**: Full calendar interface to inspect past performance or schedule upcoming tasks.
+- 🔎 **Search**: Filter the day's tasks by title, section, or notes.
+- ⌨️ **Keyboard Shortcuts**: `N` new task · `T` jump to today · `←` / `→` previous / next day.
+- 📅 **Mini Calendar Date Navigator**: Full, keyboard-accessible calendar to inspect past performance or schedule upcoming tasks.
 - 🔁 **Automatic Midnight Rollover**: Background interval timer resetting repetitive habits automatically at midnight without reloading.
+
+### Data & platform
+- 💾 **Local-First Persistence**: Instant zero-latency updates saved directly to `localStorage`, with crash-safe (guarded) reads/writes.
+- 💿 **Backup & Restore**: Export your full dataset (tasks + history) to a JSON file and restore it on any device or browser.
 - 📥 **JSON Routine Importer**: Bulk import structured task schedules and daily templates with full error validation.
-- 💾 **Local-First Persistence**: Instant zero-latency updates saved directly to `localStorage`.
+- 🔔 **Time-Based Reminders**: Opt-in browser notifications fire when a scheduled task's time arrives (while DayForge is open).
+- 📲 **Installable PWA / Offline**: Install to your dock or home screen; works offline via a service worker.
+- ♿ **Accessible**: Labeled controls, keyboard-navigable menus and calendar, and non-color-only status cues.
 
 ---
 
@@ -38,6 +54,7 @@
 | **Animations** | [Motion](https://motion.dev/) | Smooth layout transitions & micro-interactions |
 | **Icons** | [Lucide React](https://lucide.dev/) | Clean, consistent vector iconography |
 | **Dates** | [date-fns v4](https://date-fns.org/) | Functional ISO date utilities and calculations |
+| **PWA** | Web App Manifest + Service Worker | Installable, offline-capable app shell (no framework) |
 
 ---
 
@@ -45,27 +62,33 @@
 
 ```text
 dayforge/
-├── index.html              # HTML5 template with SEO meta tags & font imports
+├── index.html              # HTML5 template with SEO/PWA meta tags & manifest link
 ├── package.json            # Scripts, dependencies, and metadata
 ├── tsconfig.json           # TypeScript strict compiler options & path aliases (@/*)
-├── vite.config.ts          # Vite build plugin config & resolve alias
-├── .env.example            # Template for environment configuration
+├── vite.config.ts          # Vite build config, vendor chunk splitting & resolve alias
+├── .env.example            # Env notes (client-only app needs no runtime env vars)
+├── LICENSE                 # Apache-2.0 license text
 ├── ARCHITECTURE.md         # Technical architecture & state management deep-dive
+├── public/
+│   ├── manifest.webmanifest # PWA manifest (name, icons, theme, display)
+│   ├── sw.js                # Service worker: offline app-shell caching
+│   └── icon.svg             # App / install icon
 └── src/
-    ├── main.tsx            # React application entry point
+    ├── main.tsx            # React entry point + service-worker registration
     ├── App.tsx             # Root component wrapped in TaskProvider
     ├── types.ts            # Type definitions (Task, TaskStatus, TaskType)
+    ├── vite-env.d.ts       # Vite client type reference (import.meta.env)
     ├── components/
-    │   ├── Dashboard.tsx       # Main dashboard layout grid
+    │   ├── Dashboard.tsx       # Layout grid, search, shortcuts, reminders, backup/restore, undo
     │   ├── HeaderGadget.tsx    # Momentum, Dual Compliance, Backlog & Group widgets
-    │   ├── TaskCard.tsx        # Task item component with dropdown state controls
-    │   ├── TaskForm.tsx        # Task creation input form with time & section fields
-    │   ├── MiniCalendar.tsx    # Interactive calendar date navigator
-    │   └── JSONImportModal.tsx # Bulk JSON task importer modal
+    │   ├── TaskCard.tsx        # Task item with status menu, streak badge, notes & overdue cue
+    │   ├── TaskForm.tsx        # Create/edit form with time, section & notes fields
+    │   ├── MiniCalendar.tsx    # Keyboard-accessible calendar date navigator
+    │   └── JSONImportModal.tsx # Bulk JSON task importer modal (lazy-loaded)
     ├── store/
-    │   └── useTaskStore.tsx    # Global TaskContext & LocalStorage sync engine
+    │   └── useTaskStore.tsx    # Global TaskContext & localStorage sync engine
     └── utils/
-        ├── dateUtils.ts        # Helper functions for dates, formatting, missed windows
+        ├── dateUtils.ts        # Helpers for dates, formatting, per-task overdue windows
         └── cn.ts               # Classname helper combining clsx and tailwind-merge
 ```
 
@@ -117,9 +140,43 @@ dayforge/
 
 ---
 
+## ⌨️ Keyboard Shortcuts
+
+| Key | Action |
+| :--- | :--- |
+| `N` | Open the Quick Add task form |
+| `T` | Jump back to today |
+| `←` / `→` | View the previous / next day |
+
+Shortcuts are ignored while typing in an input, textarea, or select.
+
+---
+
+## 💿 Backup, Restore & Data Ownership
+
+DayForge is **local-first** — all data lives in your browser's `localStorage`, so it never leaves your device.
+
+- **Backup** downloads a `dayforge-backup-YYYY-MM-DD.json` file containing all tasks and history.
+- **Restore** replaces your current data from a backup file (use it to move data between devices or browsers).
+- Reads/writes are guarded, so a corrupt entry can't white-screen the app.
+
+Because there is no server, clearing site data removes everything — export a backup periodically.
+
+---
+
 ## 📋 JSON Import Format
 
-DayForge allows bulk task importation using standard JSON arrays.
+DayForge allows bulk task importation using standard JSON arrays. Every field except `title` is optional.
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| `title` | string | **Required.** |
+| `type` | `"repetitive"` \| `"custom"` | Defaults to `custom`. |
+| `targetDate` | `YYYY-MM-DD` | Custom tasks only; defaults to today. Ignored for repetitive. |
+| `assignedTime` | `HH:MM` | Optional scheduled time (drives ordering & overdue detection). |
+| `heading` | string | Optional section grouping. |
+| `notes` | string | Optional free-form notes. |
+| `status` | `Not-Started` \| `In-Progress` \| `On-Hold` \| `Completed` | Defaults to `Not-Started`. |
 
 ```json
 [
@@ -128,6 +185,7 @@ DayForge allows bulk task importation using standard JSON arrays.
     "type": "repetitive",
     "assignedTime": "07:30",
     "heading": "Health",
+    "notes": "10 minutes, no phone",
     "status": "Not-Started"
   },
   {
@@ -141,6 +199,8 @@ DayForge allows bulk task importation using standard JSON arrays.
 ]
 ```
 
+> **Note:** `Backup`/`Restore` (full dataset incl. history) is different from `Import JSON` (which *appends* new tasks).
+
 ---
 
 ## 🚢 Production Deployment
@@ -152,6 +212,8 @@ DayForge builds into standard static assets in `dist/`.
 1. **Build Step:** `npm run build`
 2. **Output Directory:** `dist`
 3. **SPA Routing:** Redirect all traffic to `/index.html`.
+
+> **PWA / offline:** the service worker registers **only in production builds**, and installability/offline require the app to be served over **HTTPS** (or `http://localhost`). To try it locally, run `npm run build && npm run preview` — a dev server (`npm run dev`) does not register it.
 
 ### Docker Deployment
 

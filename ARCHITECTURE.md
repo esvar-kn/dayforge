@@ -41,8 +41,21 @@ export interface Task {
   status: TaskStatus;      // Current execution status
   createdAt: number;       // Timestamp (epoch ms)
   heading?: string;        // Optional group heading (e.g. "Work", "Fitness")
+  notes?: string;          // Optional free-form notes
 }
 ```
+
+### 3. Persisted Storage Keys (`localStorage`)
+
+| Key | Contents |
+| :--- | :--- |
+| `everyday_tasks` | `Task[]` — the active task list |
+| `everyday_history` | `Record<taskId, Record<YYYY-MM-DD, TaskStatus>>` — historical states |
+| `everyday_last_reset` | Last midnight-rollover date (`YYYY-MM-DD`) |
+| `everyday_reminders` | `"on"` / `"off"` — reminder opt-in preference |
+| `everyday_backlog_days` | Optional backlog look-back window override (1–365; default 14) |
+
+All reads go through a crash-safe `safeParse()` helper and all writes through `safeSet()`, so a corrupt or unwritable entry degrades gracefully instead of throwing during boot or render.
 
 ### 2. Historical Execution Record
 Historical states for repetitive tasks and historical overrides are stored in a key-value record:
@@ -83,16 +96,17 @@ useEffect(() => {
 ```
 
 ### 2. Historical Backlog Generator Algorithm
-The backlog engine inspects past tasks up to 14 days in the past:
+The backlog engine inspects past tasks within a configurable look-back window (`getBacklogWindowDays()`, default **14**, overridable via the `everyday_backlog_days` storage key):
 - **Custom Tasks**: Evaluates target dates strictly earlier than today that remain in `'Not-Started'` or `'In-Progress'` status.
-- **Repetitive Tasks**: Iterates over the last 14 days down to the task's creation date. If no `'Completed'` or `'On-Hold'` record exists for that past date, it flags an unresolved backlog instance.
+- **Repetitive Tasks**: Iterates the window down to the task's creation date. If no `'Completed'` or `'On-Hold'` record exists for that past date, it flags an unresolved backlog instance.
 
 ```typescript
 const getHistoricalBacklog = () => {
   const todayStr = getTodayStr();
   const todayDate = parseISO(todayStr);
+  const windowDays = getBacklogWindowDays(); // default 14
   const backlog: { task: Task, pastDate: string }[] = [];
-  
+
   tasks.forEach(t => {
     if (t.type === 'custom') {
       if (t.targetDate < todayStr && (t.status === 'Not-Started' || t.status === 'In-Progress')) {
@@ -100,7 +114,7 @@ const getHistoricalBacklog = () => {
       }
     } else if (t.type === 'repetitive') {
       const createdDateStr = format(new Date(t.createdAt), 'yyyy-MM-dd');
-      for (let i = 1; i <= 14; i++) {
+      for (let i = 1; i <= windowDays; i++) {
         const pastDate = format(subDays(todayDate, i), 'yyyy-MM-dd');
         if (pastDate < createdDateStr) break;
         const statusOnPastDate = history[t.id]?.[pastDate] || 'Not-Started';
@@ -114,23 +128,44 @@ const getHistoricalBacklog = () => {
 };
 ```
 
+### 3. Habit Streaks (`getStreak`)
+For a repetitive task, walks backwards day-by-day counting consecutive `'Completed'` days. Today's *active* status is used for today; past days read from `history`. An unfinished **today** does not break a streak that is still alive from prior days (it is skipped, not counted).
+
+### 4. Till-Date Compliance (`getTillDateCompliance`)
+Aggregates completion across **every scheduled instance to date** — each custom task with `targetDate <= today`, plus **each past day of every repetitive habit** from its creation date to today. This makes the "Till-Date" metric reflect habits, not just one-off tasks.
+
+### 5. Per-Task Overdue (`isTaskOverdue`)
+A today instance is *overdue* when its status is `Not-Started` / `In-Progress` and either its `assignedTime` has passed, or — for tasks with no scheduled time — the end-of-day (18:00) fallback has passed.
+
+### 6. Backup / Restore (`exportData` / `restoreData`)
+`exportData()` serializes `{ app, version, exportedAt, tasks, history, lastResetDate }` to a JSON string (downloaded as a file). `restoreData()` validates the shape and replaces the entire in-memory dataset, which then persists via the normal effects. Deleting a task also prunes its `history[id]` to avoid orphaned records; **Undo** re-inserts a snapshot via `addExistingTask`.
+
+### 7. Reminders
+When enabled (and notification permission granted), a per-minute effect compares each today task's `assignedTime` to the current `HH:MM` and fires a de-duplicated `Notification` for any incomplete match. Reminders are client-side and fire only while a DayForge tab is open.
+
+### 8. PWA / Offline
+A hand-rolled service worker (`public/sw.js`) precaches the app shell and serves navigations network-first (falling back to the cached shell) and static assets stale-while-revalidate. It is registered from `main.tsx` **only in production** (`import.meta.env.PROD`).
+
 ---
 
 ## 🎨 Component Breakdown
 
 | Component | Responsibility |
 | :--- | :--- |
-| **`Dashboard.tsx`** | Top-level grid container, state handlers, time interval ticker, and view filter dropdowns. |
-| **`HeaderGadget.tsx`** | Renders **DailyMomentum** (SVG ring), **DualCompliance** (today vs. history bar gauges), **HeadingCompliance** (section progress), and **HistoricalBacklog** (quick action queue). |
-| **`TaskCard.tsx`** | Task item renderer with status dropdown, strike-through completion styling, missed window alerts, and motion transitions. |
-| **`TaskForm.tsx`** | Creation interface for title, task type toggle, target date picker, time input, and section heading assignment. |
-| **`MiniCalendar.tsx`** | Month view datepicker with indicators highlighting days with scheduled tasks. |
-| **`JSONImportModal.tsx`** | Modal layer for pasting and validating structured JSON arrays. |
+| **`Dashboard.tsx`** | Top-level grid, state handlers, minute ticker, grouping, **search**, **keyboard shortcuts**, **reminders**, **backup/restore**, and the **undo-delete** toast. |
+| **`HeaderGadget.tsx`** | Renders **DailyMomentum** (SVG ring), **DualCompliance** (today vs. till-date incl. habits), **HeadingCompliance** (section progress), and **HistoricalBacklog** (quick action queue). |
+| **`TaskCard.tsx`** | Task item with status menu (Edit/Delete, Escape-dismiss), completion checkbox, **streak badge**, **notes**, and non-color-only overdue cue. |
+| **`TaskForm.tsx`** | Create **and edit** interface for title, type toggle, date, time, section heading, and **notes**; opens on the `N` shortcut. |
+| **`MiniCalendar.tsx`** | Keyboard-accessible month datepicker with density indicators for scheduled days. |
+| **`JSONImportModal.tsx`** | Lazy-loaded modal for pasting and validating structured JSON arrays (incl. `notes`). |
 
 ---
 
 ## 🔒 Security & Performance Considerations
 
 1. **Input Sanitization**: JSON importer validates type, title strings, and enumeration bounds before mutating state.
-2. **Local Storage Efficiency**: Uses normalized JSON serialization with minimal payload overhead (`< 100 KB` typical storage footprint).
-3. **Render Optimization**: Task filtering and grouping operations use React `useMemo` hooks to eliminate redundant sorting on layout updates.
+2. **Crash-Safe Storage**: All `localStorage` access is wrapped (`safeParse` / `safeSet`) so corrupt or unwritable data never bricks boot or render.
+3. **Local Storage Efficiency**: Uses normalized JSON serialization with minimal payload overhead (`< 100 KB` typical storage footprint).
+4. **Render Optimization**: Task filtering and grouping use React `useMemo` to avoid redundant sorting on layout updates.
+5. **Bundle Splitting**: `react`, `motion`, and `date-fns` are emitted as separately-cached vendor chunks; the import modal is `React.lazy`-loaded on first use.
+6. **Privacy**: No backend and no telemetry — data stays in the browser unless the user explicitly exports a backup.
