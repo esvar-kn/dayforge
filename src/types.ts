@@ -10,4 +10,5 @@ export interface Task {
   status: TaskStatus;
   createdAt: number;
   heading?: string;
+  notes?: string;
 }

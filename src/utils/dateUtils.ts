@@ -22,10 +22,25 @@ export function formatTime(timeStr: string | null) {
   return `${timeStr} mins`;
 }
 
-export function isTaskOverdue(targetDate: string, status: string, type: string) {
-  // If targetDate is today or it's a repetitive task being viewed today
-  if ((targetDate === getTodayStr() || type === 'repetitive') && isPast6PM()) {
-    return status === 'Not-Started' || status === 'In-Progress';
+export function isTaskOverdue(
+  targetDate: string,
+  status: string,
+  type: string,
+  assignedTime?: string | null
+) {
+  // Only today's instances (custom due today, or any repetitive habit) can be "overdue".
+  const relevantToday = targetDate === getTodayStr() || type === 'repetitive';
+  if (!relevantToday) return false;
+  if (status !== 'Not-Started' && status !== 'In-Progress') return false;
+
+  const now = new Date();
+  // Scheduled task: overdue once its assigned time has passed.
+  if (assignedTime && assignedTime.includes(':')) {
+    const [h, m] = assignedTime.split(':').map(n => parseInt(n, 10));
+    const due = new Date();
+    due.setHours(h, m, 0, 0);
+    return now > due;
   }
-  return false;
+  // Flexible task (no scheduled time): fall back to the end-of-day 6 PM rule.
+  return now.getHours() >= 18;
 }
