@@ -40,16 +40,15 @@ export function DailyMomentum({ tasks }: { tasks: Task[] }) {
   );
 }
 
-export function DualCompliance({ allTasks, todayTasks }: { allTasks: Task[], todayTasks: Task[] }) {
-  const today = getTodayStr();
-  
+export function DualCompliance({ todayTasks }: { todayTasks: Task[] }) {
+  const { getTillDateCompliance } = useTaskStore();
+
   const todayTotal = todayTasks.length;
   const todayCompleted = todayTasks.filter(t => t.status === 'Completed').length;
   const todayPercentage = todayTotal === 0 ? 0 : Math.round((todayCompleted / todayTotal) * 100);
 
-  const customTasksToDate = allTasks.filter(t => t.type === 'custom' && t.targetDate <= today);
-  const histTotal = customTasksToDate.length;
-  const histCompleted = customTasksToDate.filter(t => t.status === 'Completed').length;
+  // Till-date now spans both custom tasks and every past day of every repetitive habit.
+  const { total: histTotal, completed: histCompleted } = getTillDateCompliance();
   const histPercentage = histTotal === 0 ? 0 : Math.round((histCompleted / histTotal) * 100);
 
   return (

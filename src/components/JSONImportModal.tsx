@@ -38,12 +38,26 @@ export function JSONImportModal({ isOpen, onClose }: JSONImportModalProps) {
     "type": "custom",
     "targetDate": "2026-10-25",
     "assignedTime": "14:00",
-    "heading": "Work Projects"
+    "heading": "Work Projects",
+    "notes": "Prep Q4 roadmap deck before the review"
   },
   {
-    "title": "Morning Read (30m)",
+    "title": "Morning Read",
     "type": "repetitive",
-    "heading": "Personal Growth"
+    "assignedTime": "07:30",
+    "heading": "Personal Growth",
+    "notes": "30 minutes, non-fiction"
+  }
+]`;
+
+  const placeholderJSON = `[
+  {
+    "title": "Example Task",
+    "type": "custom",
+    "targetDate": "2026-10-25",
+    "assignedTime": "14:00",
+    "heading": "Work",
+    "notes": "Optional details"
   }
 ]`;
 
@@ -96,7 +110,8 @@ export function JSONImportModal({ isOpen, onClose }: JSONImportModalProps) {
                   value={jsonInput}
                   onChange={e => setJsonInput(e.target.value)}
                   className="w-full h-48 bg-slate-900 border border-slate-700 rounded-xl p-4 text-sm font-mono text-slate-300 focus:border-indigo-500 outline-none resize-none custom-scrollbar"
-                  placeholder="[\n  {\n    &#34;title&#34;: &#34;Example Task&#34;,\n    &#34;type&#34;: &#34;custom&#34;,\n    &#34;targetDate&#34;: &#34;2026-10-25&#34;\n  }\n]"
+                  placeholder={placeholderJSON}
+                  spellCheck={false}
                 />
               </div>
 

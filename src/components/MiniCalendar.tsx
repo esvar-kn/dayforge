@@ -38,11 +38,11 @@ export function MiniCalendar({ currentDate, onSelectDate }: MiniCalendarProps) {
       <div className="flex justify-between items-center mb-4">
         <h3 className="font-bold text-slate-100">{format(viewDate, 'MMMM yyyy')}</h3>
         <div className="flex gap-2 text-slate-500">
-          <button onClick={prevMonth} className="p-1.5 hover:text-white hover:bg-slate-800 rounded-lg transition-colors">
-            <ChevronLeft className="w-4 h-4" />
+          <button onClick={prevMonth} aria-label="Previous month" className="p-1.5 hover:text-white hover:bg-slate-800 rounded-lg transition-colors">
+            <ChevronLeft className="w-4 h-4" aria-hidden="true" />
           </button>
-          <button onClick={nextMonth} className="p-1.5 hover:text-white hover:bg-slate-800 rounded-lg transition-colors">
-            <ChevronRight className="w-4 h-4" />
+          <button onClick={nextMonth} aria-label="Next month" className="p-1.5 hover:text-white hover:bg-slate-800 rounded-lg transition-colors">
+            <ChevronRight className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
       </div>
@@ -66,11 +66,21 @@ export function MiniCalendar({ currentDate, onSelectDate }: MiniCalendarProps) {
           const densityDots = Math.min(tasksOnDay.length, 3);
 
           return (
-            <div 
-              key={day.toString()} 
+            <div
+              key={day.toString()}
+              role="button"
+              tabIndex={0}
+              aria-label={`${format(day, 'EEEE, MMMM d, yyyy')}${hasTasks ? `, ${tasksOnDay.length} task${tasksOnDay.length === 1 ? '' : 's'}` : ', no tasks'}`}
+              aria-pressed={isSelected}
               onClick={() => onSelectDate(dayStr)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  onSelectDate(dayStr);
+                }
+              }}
               className={cn(
-                "relative h-14 w-12 shrink-0 sm:h-9 sm:w-auto flex flex-col items-center justify-center text-xs cursor-pointer rounded-xl sm:rounded-lg transition-all snap-center",
+                "relative h-14 w-12 shrink-0 sm:h-9 sm:w-auto flex flex-col items-center justify-center text-xs cursor-pointer rounded-xl sm:rounded-lg transition-all snap-center outline-none focus-visible:ring-2 focus-visible:ring-indigo-500",
                 !isCurrentMonth ? "hidden sm:flex text-slate-600 hover:text-slate-400" : "flex text-slate-300 hover:bg-slate-800",
                 isSelected && "font-bold bg-indigo-600/20 border border-indigo-600/40 text-white shadow-sm"
               )}
