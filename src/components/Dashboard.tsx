@@ -224,7 +224,7 @@ export function Dashboard() {
         {/* Top Navigation / Header */}
         <header className="flex items-center justify-between mb-6 h-12 shrink-0">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 bg-indigo-600 rounded-xl flex items-center justify-center font-bold text-xl shadow-lg shadow-indigo-500/20 text-white">D</div>
+            <img src="/logo.png" alt="DayForge logo" className="w-10 h-10 rounded-xl shadow-lg shadow-orange-500/20" />
             <div>
               <h1 className="text-2xl font-bold tracking-tight text-white leading-none">DayForge</h1>
               <p className="text-xs text-slate-500 mt-1 hidden sm:block">Hammer out habits, Forge your future</p>

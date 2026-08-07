@@ -1,6 +1,6 @@
 /* DayForge service worker — offline app-shell caching for a local-first PWA. */
-const CACHE = 'dayforge-v1';
-const APP_SHELL = ['/', '/index.html', '/manifest.webmanifest', '/icon.svg'];
+const CACHE = 'dayforge-v2';
+const APP_SHELL = ['/', '/index.html', '/manifest.webmanifest', '/logo.png', '/logo-192.png'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
